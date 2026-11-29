@@ -92,7 +92,7 @@ async function viewDashboard(){
   const ready = k => MODULES.find(m => m.k === k)?.ready;
   const m = (v, raw) => `<span class="m"><span class="num">${raw ? v : fmt0(v)}</span> ج.م</span>`;
   const tile = (k, t, ic, go, extra = '') => `<button class="db-tile${extra ? ' rich' : ''}" onclick="${go}" aria-label="${t}">
-      <span class="db-ic ios-ic"><img src="icons/3d/${k}.webp" alt="" decoding="async"></span><span class="db-tb"><b>${t}</b>${extra}</span><span class="db-go">${I.chevL}</span></button>`;
+      <span class="db-ic ios-ic"><img src="icons/3d2/${k}.webp" alt="" decoding="async"></span><span class="db-tb"><b>${t}</b>${extra}</span><span class="db-go">${I.chevL}</span></button>`;
   const mod = k => ready(k) ? `go('/${k}')` : `soonModule('${k}')`;
   const ops = recentOps(3);
   const sign = o => o.sg < 0 ? 'neg' : o.sg > 0 ? 'pos' : '';
@@ -103,7 +103,7 @@ async function viewDashboard(){
       <span class="dh-v"><i class="dh-vi">${I.coins2}</i>${m(supDue / 100)}</span>
       <span class="dh-n">${I.box}${rows.length} ${rows.length === 1 ? 'مورد' : 'موردين'}</span>
       <span class="dh-sep"></span>
-      <span class="dh-ic">${I.coins2}</span>
+      <span class="dh-ic"><img src="icons/3d2/coins.webp" alt="" decoding="async"></span>
       <span class="dh-btn">عرض التفاصيل ${I.chevL}</span>
     </button>
     ${due.length ? `<button class="mini-alert ${due.some(c => daysUntil(c.due_date) <= 0) ? 'over' : ''}" onclick="go('/checks')">${I.bell}<span>شيكات ميعادها قرّب</span><b>${due.length}</b><i class="ma-go">${I.chevL}</i></button>` : ''}
