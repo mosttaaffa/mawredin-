@@ -1094,6 +1094,8 @@ declare e record; m date; st date; tid bigint; n int := 0;
         cur date := date_trunc('month', now() at time zone 'Africa/Cairo')::date;
 begin
   if not public.is_member() then raise exception 'not allowed'; end if;
+  -- المرحلة 7 (ERP): لو المرتبات بقت من برنامج ERP، الدالة مبتعملش حاجة (قرار المالك 2026-12-01). للرجوع: update erp_settings set value='mobile' where key='salary_source'
+  if to_regclass('public.erp_settings') is not null and exists (select 1 from public.erp_settings where key = 'salary_source' and value = 'erp') then return 0; end if;
   perform pg_advisory_xact_lock(hashtext('ensure_monthly_salaries'));     -- موبايلين في نفس اللحظة: مفيش تكرار
   for e in select x.id, x.base_salary, x.created_at, (select max(s.period_to) from public.emp_settlements s where s.employee_id = x.id) last_to
            from public.employees x where x.active is not false and coalesce(x.base_salary, 0) > 0 loop
