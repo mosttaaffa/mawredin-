@@ -131,6 +131,14 @@ try{
     expect(g.ok && g.kNet === 235000 && g.kClose === 35000 && g.lCarry === 35000 && g.bal === g.eb && g.txt, 'كشف حساب الموظف: الصافي والمرحّل والرصيد متطابقين', JSON.stringify(g));
     await ev(A, `go('/emp/${eid}')`); await A.waitForTimeout(800);
     expect(await ev(A, () => !!document.querySelector('.ea-sum') && document.documentElement.scrollWidth <= innerWidth), 'صفحة الموظف بتفتح من غير تمرير بالعرض');
+    // كشف من أول الشغل: كشف قديم + آخر كشف + الشهور اللي بعده، وآخر سطر = الرصيد
+    await ev(A, `sb.from('emp_settlements').insert({employee_id:${eid}, period_from:'2024-11-01', period_to:'2024-12-31', earned_salary:6000, comm_ward:0, comm_zahra:0, adv_ward:1000, adv_zahra:0, ded_general:0, ded_clothes:0, late_ded:0, prev_balance:0, net_balance:5000})`);
+    await ev(A, () => syncNow(true)).catch(() => {}); await waitIdle(A); await A.waitForTimeout(1500);
+    const h = await ev(A, `(() => { const H = eaHistory(${eid}), r = H.rows; return {n:r.length, first:r[0].label, c0:r[0].close, last:r[r.length - 1].close, bal:H.balance, adv:H.tot.adv, txt:eaFullText(${eid}).includes('الرصيد الحالي')}; })()`);
+    expect(h.n >= 3 && h.c0 === 500000 && h.last === h.bal && h.adv >= 150000 && h.txt, 'كشف من أول الشغل: كل الكشوف والشهور والرصيد الحالي', JSON.stringify(h));
+    await ev(A, `go('/emp/${eid}')`); await A.waitForTimeout(600); await A.click('[data-testid=ea-full]'); await A.waitForSelector('#ea-prev img', {timeout:15000}).catch(() => {});
+    expect(await ev(A, () => !!document.querySelector('#ea-prev img') && document.querySelector('#ea-kind .on')?.dataset.v === 'all'), 'معاينة كشف من أول الشغل اتعملت كصورة');
+    await A.screenshot({path:join(SHOTS, '6 كشف من أول الشغل.png')}); await ev(A, () => closeModal());
   }
 
   // 6.5) كشف الحساب لازم يعرض كل الحركات (حتى القديمة جدًا) — حتى لو المستخدم كان مختار فترة قبل كده

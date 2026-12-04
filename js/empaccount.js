@@ -180,6 +180,7 @@ async function viewEmployee(id){
       <button class="btn primary" onclick="eaNewTx(${id},'${M.key}')">${I.plus}حركة جديدة</button>
       <button class="btn ghost" onclick="eaShare(${id},'${M.key}','preview')">${I.doc}كشف حساب</button>
       <button class="btn green" onclick="eaShare(${id},'${M.key}')">${I.wa}واتساب</button>
+      <button class="btn ghost" data-testid="ea-full" onclick="eaShare(${id},'${M.key}','all')">${I.hist || I.doc}من أول الشغل</button>
     </div>
     <div class="card ea-card"><div class="ea-ct p">${I.up || I.plus}المستحقات والإضافات</div>
       ${EA_EARN.map(([k, l, ic]) => line(k, l, ic, 'p')).join('')}${extra(EA_EARN_X, 'p')}
@@ -272,17 +273,71 @@ function eaImageHTML(id, key, detail){
     <div style="display:flex;justify-content:space-between;margin-top:20px;font-size:19px;color:#888"><span>اتعمل يوم <span style="direction:ltr;unicode-bidi:isolate">${today().split('-').reverse().join('/')}</span></span><span style="color:${brand};font-weight:700">إدارة زهرة وورد</span></div>
   </div>`;
 }
+/* ---------- كشف من أول الشغل: كل كشف مستورد + كل شهر بعده، في جدول واحد ---------- */
+function eaHistory(id){
+  const G = empLedger(id), rows = [];
+  const kLabel = s => { const f = empYM(s.period_from), t = empYM(s.period_to); return f === t ? empMonthName(t) : `${AR_MONTHS[+String(s.period_from).slice(5, 7) - 1]} – ${empMonthName(t)}`; };
+  // الكشوف القديمة (قبل آخر كشف): أرقامها من الكشف نفسه
+  for(const s of G.sets.slice(0, -1)) rows.push({label:kLabel(s), kashf:true, carry:eaC(s.prev_balance), base:eaC(s.earned_salary), com:eaC(s.comm_ward) + eaC(s.comm_zahra),
+    adv:eaC(s.adv_ward) + eaC(s.adv_zahra), ded:eaC(s.ded_general) + eaC(s.late_ded), clothes:eaC(s.ded_clothes), paid:0, close:eaC(s.net_balance)});
+  // آخر كشف + الشهور اللي بعده: من نفس دفتر الحساب (مرتب الشهر المتوقع مش محسوب)
+  for(const M of G.entries){ const L = M.L;
+    rows.push({label:M.label, kashf:!!M.isSet, carry:L.carry, base:L.base - M.proj, com:L.comW + L.comZ + L.comX + L.adjP, adv:L.advW + L.advZ + L.advX,
+      ded:L.late + L.absent + L.dedX + L.adjM, clothes:L.clothes, paid:L.paid, close:M.closeActual}); }
+  // الشهور الفاضية (من غير أي حركة) مش بتتعرض — الرصيد بيفضل زي ما هو
+  const quiet = r => !r.kashf && !r.base && !r.com && !r.adv && !r.ded && !r.clothes && !r.paid;
+  for(let i = rows.length - 2; i >= 0; i--) if(quiet(rows[i])) rows.splice(i, 1);
+  const sum = k => rows.reduce((a, r) => a + r[k], 0);
+  return {G, e:G.e, rows, open:rows.length ? rows[0].carry : 0, tot:{base:sum('base'), com:sum('com'), adv:sum('adv'), ded:sum('ded'), clothes:sum('clothes'), paid:sum('paid')}, balance:G.balance};
+}
+const eaBalWord = c => c < 0 ? 'على الموظف للمحل' : c > 0 ? 'للموظف على المحل' : 'خالص';
+function eaFullText(id){
+  const H = eaHistory(id), sep = 'ــــــــــــــــــــــــــــ', T = H.tot;
+  const out = ['زهرة وورد', 'كشف حساب الموظف — من أول الشغل', '', `اسم الموظف: ${H.e.name}`, `من ${H.rows[0]?.label || '—'} لحد ${H.rows[H.rows.length - 1]?.label || '—'}`, ''];
+  for(const r of H.rows) out.push(`${r.label}${r.kashf ? ' (كشف)' : ''}`, `المرحّل ${eaM(r.carry)} · مرتب ${eaN(r.base)} · عمولات ${eaN(r.com)} · سلف ${eaN(r.adv)} · خصومات ${eaN(r.ded)} · ملابس ${eaN(r.clothes)}${r.paid ? ` · اتصرف ${eaN(r.paid)}` : ''}`, `المتبقي: ${eaM(r.close)}`, '');
+  out.push(sep, 'الإجماليات', `المرتبات: ${eaN(T.base)} ج.م`, `العمولات: ${eaN(T.com)} ج.م`, `السلف: ${eaN(T.adv)} ج.م`, `الخصومات: ${eaN(T.ded)} ج.م`, `مسحوبات الملابس: ${eaN(T.clothes)} ج.م`);
+  if(T.paid) out.push(`اتصرف للموظف: ${eaN(T.paid)} ج.م`);
+  out.push(sep, `الرصيد الحالي: ${eaM(H.balance)} (${eaBalWord(H.balance)})`, '', 'إدارة زهرة وورد');
+  return out.join('\n');
+}
+function eaFullHTML(id){
+  const H = eaHistory(id), T = H.tot, e = H.e;
+  const brand = '#9B1B30', soft = '#FBEFF1', red = '#C0392B', green = '#178A3C';
+  const f = c => `<span style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">${c < 0 ? '−' : ''}${eaN(c)}</span>`;
+  const th = l => `<th style="background:${brand};color:#fff;padding:10px 6px;font-size:18px;text-align:center">${l}</th>`;
+  const td = (v, col, b) => `<td style="padding:9px 6px;text-align:center;white-space:nowrap;color:${col || '#262626'};${b ? 'font-weight:800' : ''}">${v}</td>`;
+  const body = H.rows.map((r, i) => `<tr style="background:${i % 2 ? '#faf8f5' : '#fff'};border-bottom:1px solid #f1e6e8">
+      <td style="padding:9px 8px;font-weight:700">${r.label}${r.kashf ? '<div style="font-size:14px;color:#999;font-weight:400">كشف</div>' : ''}</td>
+      ${td(f(r.carry), r.carry < 0 ? red : r.carry > 0 ? green : '#555')}${td(f(r.base), green)}${td(f(r.com), green)}${td(f(r.adv), r.adv ? red : '#555')}${td(f(r.ded), r.ded ? red : '#555')}${td(f(r.clothes), r.clothes ? red : '#555')}${td(f(r.paid), r.paid ? red : '#555')}${td(f(r.close), r.close < 0 ? red : green, 1)}</tr>`).join('');
+  const tr = `<tr style="background:${soft};font-weight:800">${td('الإجمالي', '', 1)}${td('—', '#999')}${td(f(T.base), green, 1)}${td(f(T.com), green, 1)}${td(f(T.adv), red, 1)}${td(f(T.ded), red, 1)}${td(f(T.clothes), red, 1)}${td(f(T.paid), red, 1)}${td(f(H.balance), H.balance < 0 ? red : green, 1)}</tr>`;
+  return `<div style="width:1080px;background:#fff;font-family:Cairo,Tahoma,Arial,sans-serif;color:#262626;direction:rtl;padding:44px 40px 36px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:22px;padding-bottom:18px;border-bottom:4px solid ${soft}">
+      <img src="icons/ward.png" style="width:92px;height:92px;border-radius:50%">
+      <div style="flex:1;text-align:center"><div style="font-size:23px;color:#888;font-weight:700">زهرة وورد</div>
+        <div style="font-size:40px;font-weight:800;color:${brand};line-height:1.25">كشف حساب الموظف — من أول الشغل</div>
+        <div style="font-size:32px;font-weight:800">${esc(e.name)}</div>
+        <div style="font-size:21px;color:#777;margin-top:4px">من ${H.rows[0]?.label || '—'} لحد ${H.rows[H.rows.length - 1]?.label || '—'}${e.branch ? ' · فرع ' + esc(e.branch) : ''}</div></div>
+      <img src="icons/zahra.png" style="width:92px;height:92px;border-radius:50%">
+    </div>
+    <table style="width:100%;border-collapse:collapse;margin-top:22px;font-size:19px">
+      <tr>${th('الفترة')}${th('المرحّل')}${th('المرتب')}${th('العمولات')}${th('السلف')}${th('الخصومات')}${th('الملابس')}${th('اتصرف')}${th('المتبقي')}</tr>${body}${tr}</table>
+    <div style="margin-top:20px;border-radius:20px;background:${brand};color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:27px;font-weight:800">الرصيد الحالي<div style="font-size:19px;font-weight:600;opacity:.85">${eaBalWord(H.balance)}</div></span><span style="font-size:40px;font-weight:900">${f(H.balance)} ج.م</span></div>
+    <div style="margin-top:10px;font-size:17px;color:#888">«المرحّل» أول سطر = رصيد البداية. الكشوف المستوردة أرقامها من الكشف نفسه، ومرتب الشهر الحالي مش محسوب لحد ما ينزل.</div>
+    <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:19px;color:#888"><span>اتعمل يوم <span style="direction:ltr;unicode-bidi:isolate">${today().split('-').reverse().join('/')}</span></span><span style="color:${brand};font-weight:700">إدارة زهرة وورد</span></div>
+  </div>`;
+}
 async function eaImage(id, key, detail){
   await loadScript('vendor/html2canvas.min.js');
   const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-20000px;top:0;z-index:-1'; document.body.appendChild(box);
   try{
-    box.innerHTML = eaImageHTML(id, key, detail);
+    box.innerHTML = detail === 'all' ? eaFullHTML(id) : eaImageHTML(id, key, detail);
     await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
     if(document.fonts) await document.fonts.ready;
     const canvas = await html2canvas(box.firstElementChild, {scale:1, backgroundColor:'#ffffff', useCORS:true});
     const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
     const {M, e} = eaData(id, key);
-    return {blob, w:canvas.width, h:canvas.height, name:`كشف حساب ${e.name} - ${M.label}`.replace(/[\\/:*?"<>|]/g, ' ')};
+    return {blob, w:canvas.width, h:canvas.height, name:`كشف حساب ${e.name} - ${detail === 'all' ? 'من أول الشغل' : M.label}`.replace(/[\\/:*?"<>|]/g, ' ')};
   } finally { box.remove(); }
 }
 // الـ PDF نفس الصورة بالظبط (نفس الأرقام) على صفحة واحدة
@@ -299,10 +354,11 @@ async function eaPdf(id, key, detail){
 const eaPhone = e => { let p = String(e?.phone || '').replace(/\D/g, ''); if(p.startsWith('0')) p = '2' + p; return p; };
 let eaOpt = {detail:false};
 window.eaShare = (id, key, mode) => {
+  eaOpt.detail = mode === 'all' ? 'all' : eaOpt.detail === 'all' ? false : eaOpt.detail;
   const {M, e} = eaData(id, key), ph = eaPhone(e);
-  openModal(`<h3>${mode === 'preview' ? 'كشف حساب' : 'إرسال كشف الحساب'} — ${esc(e.name)}</h3>
-    <div class="hint" style="margin-bottom:8px">${M.label} · صافي الشهر ${eaM(M.net)}</div>
-    <div class="seg" id="ea-kind" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button type="button" data-v="0" class="${eaOpt.detail ? '' : 'on'}">مختصر</button><button type="button" data-v="1" class="${eaOpt.detail ? 'on' : ''}">تفصيلي (بالحركات)</button></div>
+  openModal(`<h3>${mode === 'preview' || mode === 'all' ? 'كشف حساب' : 'إرسال كشف الحساب'} — ${esc(e.name)}</h3>
+    <div class="hint" id="ea-sub" style="margin-bottom:8px">${eaOpt.detail === 'all' ? `من أول الشغل · الرصيد الحالي ${eaM(empLedger(id).balance)}` : `${M.label} · صافي الشهر ${eaM(M.net)}`}</div>
+    <div class="seg" id="ea-kind" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:10px"><button type="button" data-v="0" class="${eaOpt.detail ? '' : 'on'}">الشهر مختصر</button><button type="button" data-v="1" class="${eaOpt.detail === true ? 'on' : ''}">الشهر بالحركات</button><button type="button" data-v="all" data-testid="ea-all" class="${eaOpt.detail === 'all' ? 'on' : ''}">من أول الشغل</button></div>
     <div id="ea-prev" class="ea-prev"><div class="hint" style="text-align:center;padding:20px">بنجهّز المعاينة…</div></div>
     <div class="menu-list" style="margin-top:10px">
       <button onclick="eaSendText(${id},'${key}')">${I.wa}رسالة نصية${ph ? '' : ' <small>(مفيش رقم — هتختار الشات)</small>'}</button>
@@ -313,10 +369,10 @@ window.eaShare = (id, key, mode) => {
   const prev = async () => { const el = $('#ea-prev'); if(!el) return; el.innerHTML = '<div class="hint" style="text-align:center;padding:20px">بنجهّز المعاينة…</div>';
     try{ const im = await eaImage(id, key, eaOpt.detail); if(!$('#ea-prev')) return; const u = URL.createObjectURL(im.blob); $('#ea-prev').innerHTML = `<img src="${u}" alt="معاينة كشف الحساب">`; }
     catch(err){ console.error(err); if($('#ea-prev')) $('#ea-prev').innerHTML = '<div class="hint">مقدرتش أعمل المعاينة</div>'; } };
-  document.querySelectorAll('#ea-kind button').forEach(b => b.onclick = () => { segPick(b); eaOpt.detail = b.dataset.v === '1'; prev(); });
+  document.querySelectorAll('#ea-kind button').forEach(b => b.onclick = () => { segPick(b); eaOpt.detail = b.dataset.v === 'all' ? 'all' : b.dataset.v === '1'; $('#ea-sub').textContent = eaOpt.detail === 'all' ? `من أول الشغل · الرصيد الحالي ${eaM(empLedger(id).balance)}` : `${M.label} · صافي الشهر ${eaM(M.net)}`; prev(); });
   prev();
 };
-window.eaSendText = (id, key) => { const {e} = eaData(id, key), ph = eaPhone(e); window.open(`https://wa.me/${ph}?text=${encodeURIComponent(eaText(id, key, eaOpt.detail))}`, '_blank'); };
+window.eaSendText = (id, key) => { const {e} = eaData(id, key), ph = eaPhone(e); window.open(`https://wa.me/${ph}?text=${encodeURIComponent(eaOpt.detail === 'all' ? eaFullText(id) : eaText(id, key, eaOpt.detail))}`, '_blank'); };
 window.eaSendFile = async (id, key, kind) => {
   busy(true); let r;
   try{ r = kind === 'pdf' ? await eaPdf(id, key, eaOpt.detail) : await eaImage(id, key, eaOpt.detail); }

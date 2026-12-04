@@ -2040,6 +2040,7 @@ main.enter{animation-duration:.16s}
 .ea-acts{display:grid;grid-template-columns:1.2fr 1fr .9fr;gap:6px}
 .ea-acts .btn{padding:10px 6px;font-size:13.5px;gap:5px;min-height:44px}
 .ea-acts .btn svg{width:18px;height:18px}
+.ea-acts .btn:nth-child(4){grid-column:1/-1}
 .ea-card{padding:4px 12px 0}
 .ea-ct{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:900;padding:8px 0 4px;color:var(--ink)}
 .ea-ct svg{width:18px;height:18px}.ea-ct.p svg{color:var(--green)}.ea-ct.m svg{color:var(--red)}
