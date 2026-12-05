@@ -2419,3 +2419,6 @@ button.sp-note svg{display:inline-block;vertical-align:-3px;margin-inline-end:5p
 .sx-adds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.sx-adds .btn{min-height:42px;padding:8px}
 .sx-all{display:block;margin:4px auto 10px;font-size:12.5px}
 .ex-g .ex-it{width:100%}
+
+/* v120 المبيعات والمصروفات بشكل الموردين */
+.sp-search .sx-month{flex:1;min-height:44px}.sp-search .sx-month select{flex:1;border:0;background:none;font:inherit;font-weight:700;min-width:0}
