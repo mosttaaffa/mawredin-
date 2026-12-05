@@ -1,6 +1,7 @@
-/* =================== الخزينة — المبيع اليومي ===================
-   كل سجل = يوم + فرع (ورد / زهرة) + كاش + تحويلات. الإجمالي = الكاش + التحويلات.
-   سجل واحد لكل فرع في اليوم (لو موجود بنفتحه للتعديل بدل ما نكرره). */
+/* =================== المبيعات والمصروفات — يومي لكل فرع ===================
+   المبيع: كل سجل = يوم + فرع (ورد / زهرة) + كاش + تحويلات. سجل واحد لكل فرع في اليوم.
+   المصروفات هنا = مصروفات المحل اليدوية بس (جدول expenses) — الدفعات والأقساط والمرتبات في صفحة المصروفات الكاملة.
+   صافي اليوم = المبيع − المصروفات. الخزينة (تحت) مبيتسجلش فيها حاجة: بتقرا من كل الأقسام. */
 
 const BRANCHES = ['ورد', 'زهرة'];
 const SC = v => Math.round(Number(v || 0) * 100);
@@ -21,9 +22,21 @@ function salesSum(list){
 // ملخص للرئيسية: مبيع النهارده والشهر
 function cashSummary(){
   const all = salesAll(), t = today(), mo = t.slice(0, 7);
-  return {today:salesSum(all.filter(s => String(s.sale_date).slice(0, 10) === t)), month:salesSum(all.filter(s => String(s.sale_date).startsWith(mo))), n:all.length};
+  const X = shopExpByDay(), ex = f => Object.entries(X).filter(([d]) => f(d)).reduce((a, [, v]) => a + v.total, 0);
+  return {today:salesSum(all.filter(s => String(s.sale_date).slice(0, 10) === t)), month:salesSum(all.filter(s => String(s.sale_date).startsWith(mo))), n:all.length,
+    expToday:ex(d => d === t), expMonth:ex(d => d.startsWith(mo))};
 }
 
+// مصروفات المحل اليدوية لكل يوم وفرع
+function shopExpByDay(){
+  const out = {};
+  for(const x of (store.eff?.expenses?.values() || [])){
+    const d = String(x.exp_date).slice(0, 10), b = ['ورد', 'زهرة'].includes(x.branch) ? x.branch : 'مشترك';
+    const D = out[d] ||= {ورد:0, زهرة:0, مشترك:0, total:0, items:[]};
+    D[b] += SC(x.amount); D.total += SC(x.amount); D.items.push(x);
+  }
+  return out;
+}
 // تجميع المبيعات حسب الشهر (السنة-الشهر من نص التاريخ نفسه — مفيش تحويل توقيت فمفيش يوم بيتنقل لشهر تاني)
 // كل الحسابات بالقروش (أعداد صحيحة) عشان مفيش كسور غلط
 function salesByMonth(){
@@ -35,6 +48,14 @@ function salesByMonth(){
     const v = saleTotal(s);
     // لو اتسجل نفس الفرع مرتين في نفس اليوم (من موبايلين من غير نت) بنجمعهم ومبنخفيش حاجة
     (D.rows[s.branch] ||= []).push(s); D.total += v; M.by[s.branch] = (M.by[s.branch] || 0) + v; M.total += v;
+  }
+  // المصروفات على نفس الأيام (حتى لو اليوم مفيهوش مبيع)
+  for(const [d, X] of Object.entries(shopExpByDay())){
+    const mk = d.slice(0, 7);
+    const M = months[mk] ||= {key:mk, days:{}, by:Object.fromEntries(BRANCHES.map(b => [b, 0])), total:0};
+    const D = M.days[d] ||= {date:d, rows:{}, total:0};
+    D.exp = X; M.exp ||= {ورد:0, زهرة:0, مشترك:0, total:0};
+    for(const k of ['ورد', 'زهرة', 'مشترك', 'total']) M.exp[k] += X[k];
   }
   return months;
 }
@@ -53,28 +74,38 @@ async function viewCash(){
   const dname = d => CS_DAYS[new Date(d + 'T12:00:00').getDay()];
   const cell = (D, b) => { const rs = D.rows[b] || [], sum = rs.reduce((a, r) => a + saleTotal(r), 0);
     const act = rs.length > 1 ? `cashPick('${D.date}','${b}')` : rs.length ? `go('/sale/${rs[0].id}')` : `go('/sale?b=${encodeURIComponent(b)}&d=${D.date}')`;
-    return `<button class="cm-c ${rs.length > 1 ? 'dup' : ''}" onclick="${act}"><small>${I.store}مبيعات ${b}</small>${rs.length ? `<b>${csNum(sum)}</b>` : '<b class="cm-none">—</b>'}${rs.length > 1 ? `<i class="cm-n">${rs.length}×</i>` : ''}${rs.some(r => r._pending) ? '<i class="cm-p" title="على الجهاز"></i>' : ''}</button>`; };
+    const ex = D.exp?.[b] || 0;
+    return `<button class="cm-c ${rs.length > 1 ? 'dup' : ''}" onclick="${act}"><small>${I.store}${b}</small>${rs.length ? `<b>${csNum(sum)}</b>` : '<b class="cm-none">—</b>'}${ex ? `<em class="cm-ex">− ${csNum(ex)}</em>` : ''}${rs.length > 1 ? `<i class="cm-n">${rs.length}×</i>` : ''}${rs.some(r => r._pending) ? '<i class="cm-p" title="على الجهاز"></i>' : ''}</button>`; };
+  const net = (M, b) => (M.by[b] || 0) - (M.exp?.[b] || 0);
   const month = mk => { const M = months[mk], open = cashOpen.has(mk), days = Object.keys(M.days).sort();
-    const foot = `<div class="cm-sum ${open ? 'dark' : ''}"><span class="cm-sl">${I.coins}إجمالي ${csMonthName(mk)}</span>${BRANCHES.map(b => `<span class="cm-sv"><small>فرع ${b}</small><b>${csNum(M.by[b] || 0)}</b></span>`).join('')}</div>`;
+    const mx = M.exp || {total:0, مشترك:0};
+    const foot = `<div class="cm-sum ${open ? 'dark' : ''}"><span class="cm-sl">${I.coins}صافي ${csMonthName(mk)}</span>${BRANCHES.map(b => `<span class="cm-sv"><small>فرع ${b}</small><b>${csNum(net(M, b))}</b></span>`).join('')}</div>
+      <div class="cm-sx">مبيع ${csNum(M.total)} − مصروفات ${csNum(mx.total)}${mx['مشترك'] ? ` (منها مشترك ${csNum(mx['مشترك'])})` : ''} = <b>${csNum(M.total - mx.total)}</b></div>`;
     return `<section class="card cm ${open ? 'open' : ''}">
       <button class="cm-h" onclick="cashToggle('${mk}')" aria-expanded="${open}"><span class="cm-hi">${I.cal}</span>
         <span class="cm-ht"><b>${csMonthName(mk)}</b><small>(${csDaysWord(days.length)})</small></span>
-        <span class="cm-htot"><small>إجمالي الشهر</small><b>${csNum(M.total)}</b></span><span class="cm-chev">${I.chevL}</span></button>
-      ${open ? `<div class="cm-days">${days.map(d => { const D = M.days[d];
-        return `<div class="cm-r"><div class="cm-d">${I.cal}<span><b>${dname(d)}</b><small>${fmtDate(d)}</small></span></div>
+        <span class="cm-htot"><small>صافي الشهر</small><b>${csNum(M.total - (M.exp?.total || 0))}</b></span><span class="cm-chev">${I.chevL}</span></button>
+      ${open ? `<div class="cm-days">${days.map(d => { const D = M.days[d], dx = D.exp?.total || 0;
+        return `<div class="cm-r"><button class="cm-d" onclick="cashDayExp('${d}')">${I.cal}<span><b>${dname(d)}</b><small>${fmtDate(d)}</small></span></button>
           ${BRANCHES.map(b => cell(D, b)).join('')}
-          <div class="cm-t"><small>إجمالي اليوم</small><b>${csNum(D.total)}</b></div>
+          <div class="cm-t"><small>صافي اليوم</small><b>${csNum(D.total - dx)}</b>${D.exp?.['مشترك'] ? `<em class="cm-ex">مشترك − ${csNum(D.exp['مشترك'])}</em>` : ''}</div>
           <button class="cm-x" onclick="cashDelDay('${d}')" aria-label="مسح مبيعات اليوم">${I.trash}</button></div>`; }).join('')}</div>` : ''}
       ${foot}</section>`; };
-  shell({title:'المبيعات', nav:'more', page:{sub:'مبيعات ورد وزهرة كل يوم — كاش وتحويلات', icon:'store'}, body:`
+  const sx = sel.exp || {ورد:0, زهرة:0, مشترك:0, total:0};
+  shell({title:'المبيعات والمصروفات', nav:'more', page:{sub:'مبيع ومصروفات ورد وزهرة كل يوم — والصافي', icon:'store'}, body:`
     <div class="card cs-top">
-      <div class="cs-th2"><b>${I.chart}ملخص المبيعات</b>
+      <div class="cs-th2"><b>${I.chart}ملخص الشهر</b>
         <label class="cs-pick">${I.cal}<select onchange="cashMonth=this.value;viewCash()">${opts.map(k => `<option value="${k}" ${k === cashMonth ? 'selected' : ''}>${csMonthName(k)}</option>`).join('')}</select><span class="cs-pk-chev">${I.chevL}</span></label></div>
-      <div class="cs-3">${BRANCHES.map(b => `<div class="cs-k"><i>${I.store}</i><span>فرع ${b}</span><b>${csNum(sel.by[b] || 0)}</b></div>`).join('')}
-        <div class="cs-k hl"><i>${I.coins}</i><span>إجمالي المبيعات</span><b>${csNum(sel.total)}</b></div></div>
+      <div class="cs-3"><div class="cs-k"><i>${I.store}</i><span>المبيعات</span><b>${csNum(sel.total)}</b></div>
+        <div class="cs-k"><i>${I.expense}</i><span>المصروفات</span><b class="neg">${csNum(sx.total)}</b></div>
+        <div class="cs-k hl"><i>${I.coins}</i><span>الصافي</span><b>${csNum(sel.total - sx.total)}</b></div></div>
+      <div class="cs-br">${BRANCHES.map(b => `<div><b>فرع ${b}</b><span>مبيع ${csNum(sel.by[b] || 0)}</span><span>مصروفات ${csNum(sx[b] || 0)}</span><span class="n">صافي ${csNum((sel.by[b] || 0) - (sx[b] || 0))}</span></div>`).join('')}
+        ${sx['مشترك'] ? `<div><b>مشترك</b><span>مصروفات ${csNum(sx['مشترك'])}</span></div>` : ''}</div>
     </div>
-    <button class="btn primary block cs-add" onclick="go('/sale')">${I.plus}تسجيل المبيعات</button>
-    ${keys.length ? keys.map(month).join('') : '<div class="hint" style="text-align:center;padding:24px 0">لسه مفيش مبيعات متسجلة — دوس «تسجيل المبيعات»</div>'}
+    <div class="cs-adds"><button class="btn primary block" onclick="go('/sale')">${I.plus}تسجيل مبيعات</button><button class="btn ghost block" onclick="go('/expense?from=cash')">${I.plus}تسجيل مصروف</button></div>
+    <button class="sp-note" onclick="go('/treasury')">${I.safe}<span>الخزينة: رصيد الكاش من المبيع والمصروفات والدفعات</span>${I.chevL}</button>
+    ${keys.length ? keys.map(month).join('') : '<div class="hint" style="text-align:center;padding:24px 0">لسه مفيش مبيعات ولا مصروفات — دوس «تسجيل مبيعات» أو «تسجيل مصروف»</div>'}
+    <button class="link" style="display:block;margin:10px auto" onclick="go('/expenses')">كل المصروفات (ومعاها الدفعات والأقساط والمرتبات التلقائي)</button>
   `});
 }
 // نفس الفرع متسجل أكتر من مرة في نفس اليوم: اختار تعدّل أنهي واحد
@@ -96,6 +127,92 @@ window.cashDelDay = d => {
     <div class="actions"><button class="btn danger" id="cd-ok">تأكيد المسح</button><button class="btn ghost" onclick="closeModal()">إلغاء</button></div>`);
   $('#cd-ok').onclick = async () => { busy(true); try{ for(const s of rows) await q(ldb.from('daily_sales').delete().eq('id', s.id)); closeModal(); toast('اتمسح'); viewCash(); }catch(e){ toast(errMsg(e), true); } finally{ busy(false); } };
 };
+
+// مصروفات المحل في يوم
+window.cashDayExp = d => {
+  const X = shopExpByDay()[d], S = salesAll().filter(s => String(s.sale_date).slice(0, 10) === d), st = S.reduce((a, s) => a + saleTotal(s), 0);
+  openModal(`<h3>${CS_DAYS[new Date(d + 'T12:00:00').getDay()]} ${fmtDate(d)}</h3>
+    ${BRANCHES.map(b => `<div class="kv"><span>مبيع ${b}</span><b>${smoney(S.filter(s => s.branch === b).reduce((a, s) => a + saleTotal(s), 0))}</b></div>`).join('')}
+    <div class="ex-g"><div class="ex-gh"><b>المصروفات</b><span>${smoney(X?.total || 0)}</span></div>
+      ${X ? X.items.map(x => `<button class="ex-it" onclick="closeModal();go('/expense/${x.id}')"><span><b>${esc(x.category || 'أخرى')} · ${esc(x.branch)}</b><small>${esc(x.notes || '')}</small></span><em>${smoney(SC(x.amount))}</em></button>`).join('') : '<div class="hint">مفيش مصروفات في اليوم ده</div>'}</div>
+    <div class="kv" style="margin-top:6px"><span>صافي اليوم</span><b>${smoney(st - (X?.total || 0))}</b></div>
+    <div class="actions" style="margin-top:10px"><button class="btn primary" onclick="closeModal();go('/expense?d=${d}&from=cash')">${I.plus}مصروف لليوم ده</button><button class="btn ghost" onclick="closeModal();go('/sale?d=${d}')">${I.plus}مبيع لليوم ده</button></div>`);
+};
+
+/* =================== الخزينة (كاش المحل) — قراءة بس ===================
+   مفيش حاجة بتتسجل جوه الخزينة: الرصيد بيتحسب من مكانه في كل الأقسام (أي تعديل أو مسح في الأصل بيظهر هنا على طول):
+     + المبيع الكاش (daily_sales.cash)                 − مصروفات المحل (expenses)
+     − دفعات الموردين الكاش                              − سداد الشيكات «نقدي»
+     − أقساط القروض اللي اتسجلت «كاش»                    − صرف وسلف الموظفين (إلا اللي اتسجل «تحويل»)
+     − الإيداع في البنك من الخزينة                        + السحب من البنك للخزينة
+   الحساب بيبدأ من أول يوم مبيع متسجل (اللي قبله مبيتحسبش). كل الحسابات بالقروش. */
+let trOpen = null;
+function treasuryItems(){
+  const E = store.eff || {}, out = [], d10 = v => String(v || '').slice(0, 10), sup = id => E.suppliers?.get(id)?.name || '';
+  for(const s of (E.daily_sales?.values() || [])) if(SC(s.cash) > 0)
+    out.push({d:d10(s.sale_date), amt:SC(s.cash), src:'sale', t:`مبيع كاش ${s.branch}`, sub:s.notes || '', pend:s._pending, go:`/sale/${s.id}`, c:s.created_at});
+  for(const x of (E.expenses?.values() || []))
+    out.push({d:d10(x.exp_date), amt:-SC(x.amount), src:'exp', t:`مصروف ${x.branch} — ${x.category || 'أخرى'}`, sub:x.notes || '', pend:x._pending, go:`/expense/${x.id}`, c:x.created_at});
+  for(const p of (E.payments?.values() || [])){
+    if(p.method === 'cash') out.push({d:d10(p.pay_date), amt:-SC(p.amount), src:'sup', t:`دفعة كاش — ${sup(p.supplier_id)}`, sub:p.notes || '', pend:p._pending, go:`/pay/${p.id}`, c:p.created_at});
+    else if(p.method === 'check') for(const c of checkInfo(p).live) if(c.method === 'cash')
+      out.push({d:d10(c.pay_date), amt:-SC(c.amount), src:'chk', t:`سداد شيك ${p.check_no || ''} نقدي — ${sup(p.supplier_id)}`, sub:c.notes || '', pend:c._pending, go:`/pay/${p.id}`, c:c.created_at});
+  }
+  for(const lp of (E.loan_payments?.values() || [])) if(lp.method === 'cash'){
+    const L = E.loans?.get(lp.loan_id);
+    out.push({d:d10(lp.pay_date), amt:-(SC(lp.amount) + SC(lp.penalty)), src:'loan', t:`قسط كاش ${L?.bank || 'قرض'}`, sub:lp.notes || '', pend:lp._pending, go:`/loan/${lp.loan_id}`, c:lp.created_at});
+  }
+  for(const x of (E.emp_transactions?.values() || [])){
+    if((x.kind !== 'payment' && x.kind !== 'advance') || x.method === 'transfer') continue;
+    out.push({d:d10(x.tx_date), amt:-Math.abs(SC(x.amount)), src:'emp', t:`${x.kind === 'advance' ? 'سلفة' : 'صرف'} — ${E.employees?.get(x.employee_id)?.name || ''}`, sub:x.notes || '', pend:x._pending, go:`/emp/${x.employee_id}`, c:x.created_at});
+  }
+  for(const m of (E.bank_moves?.values() || [])) if(m.kind === 'deposit' || m.kind === 'withdraw')
+    out.push({d:d10(m.move_date), amt:(m.kind === 'withdraw' ? 1 : -1) * SC(m.amount), src:'bank', t:m.kind === 'withdraw' ? 'سحب من البنك للخزينة' : 'إيداع في البنك', sub:m.notes || '', pend:m._pending, go:`/bank-move/${m.id}`, c:m.created_at});
+  const start = treasuryStart();
+  return out.filter(x => x.d && x.amt && start && x.d >= start).sort((a, b) => a.d === b.d ? (b.amt > 0) - (a.amt > 0) || String(a.c || '').localeCompare(String(b.c || '')) : (a.d < b.d ? -1 : 1));
+}
+function treasuryStart(){ let s = ''; for(const x of (store.eff?.daily_sales?.values() || [])){ const d = String(x.sale_date).slice(0, 10); if(!s || d < s) s = d; } return s; }
+function treasurySummary(){
+  const items = treasuryItems(), mk = today().slice(0, 7); let bal = 0, inM = 0, outM = 0;
+  for(const x of items){ bal += x.amt; if(x.d.startsWith(mk)){ if(x.amt > 0) inM += x.amt; else outM -= x.amt; } }
+  return {bal, inM, outM, n:items.length, start:treasuryStart()};
+}
+async function viewTreasury(){
+  const items = treasuryItems(), S = treasurySummary(), months = {}; let run = 0;
+  for(const x of items){ run += x.amt; x.run = run; const M = months[x.d.slice(0, 7)] ||= {items:[], inn:0, out:0, end:0}; M.items.push(x); if(x.amt > 0) M.inn += x.amt; else M.out -= x.amt; M.end = run; }
+  const keys = Object.keys(months).sort().reverse();
+  if(!trOpen) trOpen = new Set([keys[0] || today().slice(0, 7)]);
+  const m = c => `<span class="num">${(Math.abs(c) / 100).toLocaleString('en-US', {maximumFractionDigits:0})}</span> ج`, sm = c => c < 0 ? `(${m(c)})` : m(c);
+  const ic = {sale:'store', exp:'expense', sup:'box', chk:'check', loan:'loan', emp:'users', bank:'bank'};
+  const row = x => `<div class="item bk-it" onclick="go('${x.go}')">
+      <div class="avatar bk-av ${x.amt > 0 ? 'in' : 'out'}">${I[ic[x.src]] || I.cash}</div>
+      <div class="grow"><div class="t">${esc(x.t)}${x.pend ? ' <i class="tag pend-sync">على الجهاز</i>' : ''}</div><div class="s">${fmtDate(x.d)}${x.sub ? ' · ' + esc(x.sub) : ''}</div></div>
+      <div class="bk-v"><b class="${x.amt > 0 ? 'ok' : 'debt'}"><span dir="ltr">${x.amt > 0 ? '+' : '−'}${(Math.abs(x.amt) / 100).toLocaleString('en-US', {maximumFractionDigits:0})}</span> ج</b><small>الرصيد ${sm(x.run)}</small></div></div>`;
+  const month = k => { const M = months[k], open = trOpen.has(k);
+    return `<section class="card cm ${open ? 'open' : ''}">
+      <button class="cm-h" onclick="trToggle('${k}')" aria-expanded="${open}"><span class="cm-hi">${I.cal}</span>
+        <span class="cm-ht"><b>${csMonthName(k)}</b><small>(${M.items.length} حركة)</small></span>
+        <span class="cm-htot"><small>الرصيد آخر الشهر</small><b>${sm(M.end)}</b></span><span class="cm-chev">${I.chevL}</span></button>
+      ${open ? `<div class="list bk-list">${M.items.slice().reverse().map(row).join('')}</div>` : ''}
+      <div class="cm-sum ${open ? 'dark' : ''}"><span class="cm-sl">${I.safe}${csMonthName(k)}</span><span class="cm-sv"><small>داخل</small><b>${m(M.inn)}</b></span><span class="cm-sv"><small>خارج</small><b>${m(M.out)}</b></span></div>
+    </section>`; };
+  shell({title:'الخزينة', nav:'more', page:{sub:'رصيد الكاش — بيتحسب لوحده من كل الأقسام', icon:'safe', help:'trHelp()'}, body:`
+    <div class="sp-sum bk-sum">
+      <div class="sp-t hl"><i>${I.safe}</i><span>رصيد الخزينة</span><b>${sm(S.bal)}</b></div>
+      <div class="sp-t"><i>${I.down}</i><span>داخل الشهر</span><b class="pay">${m(S.inM)}</b></div>
+      <div class="sp-t"><i>${I.up}</i><span>خارج الشهر</span><b class="due">${m(S.outM)}</b></div>
+    </div>
+    <div class="sp-note">${I.cal}${S.start ? `الحساب بادئ من أول يوم مبيع متسجل ${fmtDate(S.start)} — مفيش حاجة بتتسجل هنا، كل حركة من مكانها` : 'الخزينة بتبدأ من أول يوم مبيع تسجله في «المبيعات والمصروفات»'}</div>
+    ${keys.length ? keys.map(month).join('') : `<div class="card empty">${I.safe}<div>لسه مفيش حركات كاش</div></div>`}
+  `});
+}
+window.trToggle = k => { trOpen.has(k) ? trOpen.delete(k) : trOpen.add(k); viewTreasury(); };
+window.trHelp = () => openModal(`<h3>الخزينة بتتحسب إزاي؟</h3>
+  <div class="hint" style="line-height:1.9">
+    <div><b class="cred">داخل:</b> المبيع الكاش من «المبيعات والمصروفات»، والسحب من البنك للخزينة.</div>
+    <div><b class="due">خارج:</b> مصروفات المحل، دفعات الموردين الكاش، سداد الشيكات «نقدي»، أقساط القروض «كاش»، صرف وسلف الموظفين (إلا «تحويل»)، والإيداع في البنك.</div>
+    <div style="margin-top:8px">مفيش حاجة بتتسجل جوه الخزينة — كل حركة بتتعدل أو تتمسح من مكانها، والرصيد بيتحدث لوحده. التحويلات بتروح البنك مش الخزينة.</div>
+    <div>الحساب بيبدأ من أول يوم مبيع متسجل.</div></div>`);
 
 /* ---------- فورم المبيع ---------- */
 async function formSale(id){

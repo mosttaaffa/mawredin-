@@ -2394,3 +2394,13 @@ button.sp-note svg{display:inline-block;vertical-align:-3px;margin-inline-end:5p
 .db-hero .dh-ic img{width:64px;height:auto;display:block;filter:drop-shadow(0 6px 8px rgba(40,0,10,.35))}
 @media (max-width:380px){.db-hero .dh-ic img{width:54px}}
 :root[data-theme="bordeaux"] .db-hero .dh-ic{box-shadow:none !important;background:none !important}
+
+/* المبيعات والمصروفات (v118) */
+button.cm-d{font:inherit;color:inherit;cursor:pointer;text-align:start}
+.cm-ex{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#C0392B;white-space:nowrap;line-height:1.2}
+.cm-sx{padding:6px 10px 8px;font-size:12px;color:var(--muted);text-align:center}.cm-sx b{color:var(--ink,#262626)}
+.cs-br{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.cs-br>div{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:12.5px;padding:6px 8px;border-radius:10px;background:#FBF7F8}
+.cs-br>div b{min-width:62px}.cs-br .n{font-weight:800;margin-inline-start:auto}
+.cs-adds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 10px}
+.cs-k b.neg{color:#C0392B}

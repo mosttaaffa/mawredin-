@@ -141,6 +141,22 @@ try{
     await A.screenshot({path:join(SHOTS, '6 كشف من أول الشغل.png')}); await ev(A, () => closeModal());
   }
 
+  // 6.45) المبيعات والمصروفات مع بعض + الخزينة (قراءة بس من كل الأقسام)
+  {
+    await ev(A, async () => { await sb.from('daily_sales').insert({sale_date:today(), branch:'ورد', cash:1000, transfer:500});
+      await sb.from('expenses').insert({exp_date:today(), branch:'ورد', category:'أخرى', amount:200}); });
+    await ev(A, () => syncNow(true)).catch(() => {}); await waitIdle(A); await A.waitForTimeout(1500);
+    const r = await ev(A, () => { const C = cashSummary(), T = treasurySummary(), it = treasuryItems();
+      return {net:C.today.total - C.expToday, bal:T.bal, sum:it.reduce((a, x) => a + x.amt, 0), sale:it.some(x => x.src === 'sale' && x.amt === 100000), exp:it.some(x => x.src === 'exp' && x.amt === -20000), noTr:!it.some(x => x.amt === 50000)}; });
+    expect(r.net === 130000 && r.bal === r.sum && r.sale && r.exp && r.noTr, 'المبيعات والمصروفات: الصافي = 1,500 − 200، والخزينة بتقرا الكاش والمصروف من غير التحويلات', JSON.stringify(r));
+    await ev(A, () => go('/cash')); await A.waitForTimeout(700);
+    expect(await ev(A, () => !!document.querySelector('.cs-br') && document.documentElement.scrollWidth <= innerWidth), 'صفحة المبيعات والمصروفات بتفتح من غير تمرير بالعرض');
+    await A.screenshot({path:join(SHOTS, '7 المبيعات والمصروفات.png')});
+    await ev(A, () => go('/treasury')); await A.waitForTimeout(700);
+    expect(await ev(A, () => !!document.querySelector('.bk-sum') && !document.querySelector('.add-sup') && document.documentElement.scrollWidth <= innerWidth), 'الخزينة بتفتح قراءة بس (مفيش زرار تسجيل)');
+    await A.screenshot({path:join(SHOTS, '8 الخزينة.png')});
+  }
+
   // 6.5) كشف الحساب لازم يعرض كل الحركات (حتى القديمة جدًا) — حتى لو المستخدم كان مختار فترة قبل كده
   {
     const ss = await ev(A, async () => { const s = (await sb.from('suppliers').insert({name:'مورد كشف قديم'}).select().single()).data;

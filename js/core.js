@@ -442,6 +442,7 @@ async function route(){
     if(parts[0] === 'expenses') return await viewExpenses();
     if(parts[0] === 'expense') return await formExpense(parts[1] ? +parts[1] : null);
     if(parts[0] === 'cash') return await viewCash();
+    if(parts[0] === 'treasury') return await viewTreasury();
     if(parts[0] === 'sale') return await formSale(parts[1] ? +parts[1] : null);
     if(parts[0] === 'loans') return await viewLoans();
     if(parts[0] === 'loan') return await viewLoan(+parts[1]);

@@ -154,7 +154,7 @@ async function formExpense(id){
     localStorage.setItem('mawredin_exp_branch', branch);
     expMonth = d.slice(0, 7); expOpen?.add(expMonth);
     if(x){ await q(ldb.from('expenses').update(row).eq('id', x.id)); busy(false); toast('اتحفظ ✓'); history.back(); }
-    else { await q(ldb.from('expenses').insert(row)); busy(false); toast(savedMsg('المصروف')); location.replace('#/expenses'); }
+    else { await q(ldb.from('expenses').insert(row)); busy(false); toast(savedMsg('المصروف')); location.replace(qp.get('from') === 'cash' ? '#/cash' : '#/expenses'); }
   });
   pgInit('exp', x ? rowPages(x) : []);
   if(x) return;
