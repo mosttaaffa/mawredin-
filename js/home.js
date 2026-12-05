@@ -112,13 +112,13 @@ async function viewDashboard(){
     <div class="db-h"><span>${I.grid}الأقسام الرئيسية</span><i></i></div>
     <div class="db-grid">
       ${tile('suppliers', 'الموردين', 'box', "go('/suppliers')")}
-      ${tile('employees', 'الموظفين', 'users', "go('/employees')", emps ? `<em class="neg">${m(salaries)}</em><small class="c">المرتبات · ${act.length} موظف</small>` : '<small>مش متاح دلوقتي</small>')}
+      ${tile('employees', 'الموظفين', 'users', "go('/employees')")}
       ${tile('reports', 'التقارير', 'chart', "go('/reports')")}
-      ${tile('checks', 'الشيكات', 'check', "go('/checks')", `<em>${m(cs.sum)}</em><small class="c">مستحقة · ${N(cs.n)} شيك</small>`)}
-      ${tile('banks', 'البنك', 'bank', "go('/banks')", BS.n ? `<em class="${BS.bal < 0 ? 'neg' : ''}">${m(BS.bal / 100)}</em><small class="c">رصيد البنك</small>` : '<small>سجّل رصيد البنك</small>')}
-      ${tile('cash', 'المبيعات والمصروفات', 'safe', "go('/cash')", CS.today.total || CS.expToday ? `<em>${m((CS.today.total - CS.expToday) / 100)}</em><small class="c">صافي النهارده</small>` : CS.n || CS.expMonth ? `<em>${m((CS.month.total - CS.expMonth) / 100)}</em><small class="c">صافي الشهر</small>` : '')}
-      ${tile('coins', 'الخزينة', 'safe', "go('/treasury')", TS.n ? `<em class="${TS.bal < 0 ? 'neg' : ''}">${m(TS.bal / 100)}</em><small class="c">رصيد الكاش</small>` : '')}
-      ${tile('loans', 'القروض والسلف', 'loan', "go('/loans')", LS.n ? `<em class="neg">${m(LS.remaining / 100)}</em><small class="c">${LS.late ? `${LS.late} قسط متأخر` : `${LS.n} قرض جاري`}</small>` : '')}
+      ${tile('checks', 'الشيكات', 'check', "go('/checks')")}
+      ${tile('banks', 'البنك', 'bank', "go('/banks')")}
+      ${tile('cash', 'المبيعات والمصروفات', 'safe', "go('/cash')")}
+      ${tile('coins', 'الخزينة', 'safe', "go('/treasury')")}
+      ${tile('loans', 'القروض والسلف', 'loan', "go('/loans')")}
     </div>
     <div class="db-qa">
       <button onclick="go('/payment')"><span>${I.cash}</span><b>دفعة جديدة</b></button>
