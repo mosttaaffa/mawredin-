@@ -150,7 +150,7 @@ try{
       return {net:C.today.total - C.expToday, bal:T.bal, sum:it.reduce((a, x) => a + x.amt, 0), sale:it.some(x => x.src === 'sale' && x.amt === 100000), exp:it.some(x => x.src === 'exp' && x.amt === -20000), noTr:!it.some(x => x.amt === 50000)}; });
     expect(r.net === 130000 && r.bal === r.sum && r.sale && r.exp && r.noTr, 'المبيعات والمصروفات: الصافي = 1,500 − 200، والخزينة بتقرا الكاش والمصروف من غير التحويلات', JSON.stringify(r));
     await ev(A, () => go('/cash')); await A.waitForTimeout(700);
-    expect(await ev(A, () => !!document.querySelector('.cs-br') && document.documentElement.scrollWidth <= innerWidth), 'صفحة المبيعات والمصروفات بتفتح من غير تمرير بالعرض');
+    expect(await ev(A, () => !!document.querySelector('.sx-sum') && document.documentElement.scrollWidth <= innerWidth), 'صفحة المبيعات والمصروفات بتفتح من غير تمرير بالعرض');
     await A.screenshot({path:join(SHOTS, '7 المبيعات والمصروفات.png')});
     await ev(A, () => go('/treasury')); await A.waitForTimeout(700);
     expect(await ev(A, () => !!document.querySelector('.bk-sum') && !document.querySelector('.add-sup') && document.documentElement.scrollWidth <= innerWidth), 'الخزينة بتفتح قراءة بس (مفيش زرار تسجيل)');
