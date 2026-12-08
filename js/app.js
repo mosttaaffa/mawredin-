@@ -322,7 +322,14 @@ async function boot(){
 if('serviceWorker' in navigator){
   // أي نسخة جديدة تترفع: الموبايل يحدّث لوحده من غير ما تمسح حاجة
   const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hadCtrl && !reloaded){ reloaded = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if(!hadCtrl || reloaded) return; reloaded = true;
+    // حماية من اللف: لو التطبيق عاد فتح نفسه في آخر دقيقة مش هنعيد تاني (التحديث هيتفعل المرة الجاية)
+    let last = 0; try{ last = +sessionStorage.getItem('sw-reload') || 0; }catch(e){}
+    if(Date.now() - last < 60000) return;
+    try{ sessionStorage.setItem('sw-reload', String(Date.now())); }catch(e){}
+    location.reload();
+  });
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg => {
     const upd = () => { if(navigator.onLine) reg.update().catch(() => {}); };   // من غير نت: مفيش فحص تحديث (كان بيطلع خطأ في Safari)
     upd();
