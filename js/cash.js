@@ -90,6 +90,20 @@ async function viewCash(){
       <span class="sr-v"><small>المصروفات</small><b class="${ex ? 'due' : ''}">${n(ex)}</b></span>
       <span class="sr-v"><small>الصافي</small><b class="${net < 0 ? 'due' : 'pay'}">${net < 0 ? '−' : ''}${n(net)}</b></span>
     </div>`; };
+  // «الكل»: كل يوم عنوان صغير وتحته كل فرع في سطر لوحده (+ المشترك لو فيه مصروفات مشتركة)
+  const brImg = {ورد:'icons/ward.png', زهرة:'icons/zahra.png'};
+  const dayBlock = d => { const D = M.days[d], E = D.exp || {};
+    const lines = [...BRANCHES, 'مشترك'].map(b => { const sale = (D.rows[b] || []).reduce((a, r) => a + saleTotal(r), 0), ex = E[b] || 0;
+      if(!sale && !ex) return ''; const net = sale - ex, pend = (D.rows[b] || []).some(r => r._pending);
+      return `<div class="srow sx-br" onclick="cashDayExp('${d}')">
+        <span class="sr-ic">${brImg[b] ? `<img src="${brImg[b]}" alt="">` : I.layers}</span>
+        <span class="sr-name"><b>${b === 'مشترك' ? 'مشترك' : 'فرع ' + b}${pend ? `<i class="tag pend-sync">${I.refresh}</i>` : ''}</b></span>
+        <span class="sr-v"><small>المبيع</small><b>${n(sale)}</b></span>
+        <span class="sr-v"><small>المصروفات</small><b class="${ex ? 'due' : ''}">${n(ex)}</b></span>
+        <span class="sr-v"><small>الصافي</small><b class="${net < 0 ? 'due' : 'pay'}">${net < 0 ? '−' : ''}${n(net)}</b></span>
+      </div>`; }).join('');
+    const tot = saleOf(D) - expOf(D.exp);
+    return `<div class="sx-day"><div class="sx-dh"><b>${CS_DAYS[new Date(d + 'T12:00:00').getDay()]}</b><span class="num">${fmtDate(d)}</span><i>الصافي <b class="${tot < 0 ? 'due' : 'pay'}">${tot < 0 ? '−' : ''}${n(tot)}</b></i></div>${lines}</div>`; };
   shell({title:'المبيعات والمصروفات', nav:'more', page:{sub:'مبيع ومصروفات ورد وزهرة كل يوم — والصافي', icon:'store'}, body:`
     <div class="sp-search">
       <label class="cs-pick sx-month">${I.cal}<select onchange="cashMonth=this.value;viewCash()">${opts.map(k => `<option value="${k}" ${k === cashMonth ? 'selected' : ''}>${csMonthName(k)}</option>`).join('')}</select><span class="cs-pk-chev">${I.chevL}</span></label>
@@ -104,7 +118,7 @@ async function viewCash(){
     ${cashBranch === 'all' && X['مشترك'] ? `<div class="sp-note">${I.layers}منها مصروفات مشتركة ${m(X['مشترك'])}</div>` : ''}
     <div class="sp-chips">${chip('all')}${BRANCHES.map(chip).join('')}</div>
     <div class="sp-list list">
-      ${days.length ? days.map(row).join('') : `<div class="card empty">${I.store}<div>مفيش مبيعات ولا مصروفات في ${csMonthName(cashMonth)}</div></div>`}
+      ${days.length ? days.map(cashBranch === 'all' ? dayBlock : row).join('') : `<div class="card empty">${I.store}<div>مفيش مبيعات ولا مصروفات في ${csMonthName(cashMonth)}</div></div>`}
     </div>
     <div class="emp-adds"><button class="btn primary block add-sup" onclick="go('/sale')">${I.plus}تسجيل مبيع</button><button class="btn ghost block add-sup" onclick="go('/expense?from=cash')">${I.plus}تسجيل مصروف</button></div>
     <button class="link sx-all" onclick="go('/expenses')">كل المصروفات (مع الدفعات والأقساط والمرتبات)</button>

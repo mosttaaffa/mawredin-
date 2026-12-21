@@ -2422,3 +2422,10 @@ button.sp-note svg{display:inline-block;vertical-align:-3px;margin-inline-end:5p
 
 /* v120 المبيعات والمصروفات بشكل الموردين */
 .sp-search .sx-month{flex:1;min-height:44px}.sp-search .sx-month select{flex:1;border:0;background:none;font:inherit;font-weight:700;min-width:0}
+/* v123 الكل: كل فرع في سطر تحت عنوان اليوم */
+.sx-day{margin-bottom:12px}
+.sx-dh{display:flex;align-items:center;gap:8px;padding:2px 6px 6px;font-size:14px;color:#555}
+.sx-dh>b{color:#111;font-size:15px}.sx-dh>i{margin-inline-start:auto;font-style:normal;font-size:13px}
+.sx-dh .pay{color:#1a7f37}.sx-dh .due{color:#c62828}
+.sx-day .srow.sx-br{margin-bottom:6px;padding-top:8px;padding-bottom:8px}
+.sx-br .sr-ic img{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff}
