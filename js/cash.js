@@ -79,14 +79,19 @@ async function viewCash(){
   const days = Object.keys(M.days).sort().reverse().filter(d => saleOf(M.days[d]) || expOf(M.days[d].exp));
   const m = c => `<span class="num">${(Math.abs(c) / 100).toLocaleString('en-US', {maximumFractionDigits:0})}</span> ج`;
   const n = c => `<span class="num">${(Math.abs(c) / 100).toLocaleString('en-US', {maximumFractionDigits:0})}</span><i class="cur"> ج</i>`;
+  // كاش وفيزا (تحويلات) لكل يوم/فرع
+  const cv = rows => rows.reduce((a, r) => (a.c += SC(r.cash), a.v += SC(r.transfer), a), {c:0, v:0});
+  const cvOf = D => cv(cashBranch === 'all' ? Object.values(D.rows).flat() : (D.rows[cashBranch] || []));
+  const cvCells = (c, v) => `<span class="sr-v"><small>كاش</small><b>${n(c)}</b></span><span class="sr-v"><small>فيزا</small><b class="vz">${n(v)}</b></span>`;
   const chip = k => `<button class="sp-chip ${cashBranch === k ? 'on' : ''}" onclick="cashSetBranch('${k}')">${k === 'all' ? I.layers + 'الكل' : I.store + 'فرع ' + k}</button>`;
   const row = d => { const D = M.days[d], sale = saleOf(D), ex = expOf(D.exp), net = sale - ex, pend = Object.values(D.rows).flat().some(r => r._pending);
     const brs = BRANCHES.filter(b => (D.rows[b] || []).length).join(' + ');
-    return `<div class="srow" onclick="cashDayExp('${d}')">
+    const S = cvOf(D);
+    return `<div class="srow sx4" onclick="cashDayExp('${d}')">
       <span class="sr-go">${I.chevL ? `<i style="display:inline-flex;transform:scaleX(-1)">${I.chevL}</i>` : '›'}</span>
       <span class="sr-ic">${I.cal}</span>
       <span class="sr-name"><b>${CS_DAYS[new Date(d + 'T12:00:00').getDay()]}${pend ? `<i class="tag pend-sync">${I.refresh}</i>` : ''}</b><small><span class="num">${fmtDate(d)}</span>${cashBranch === 'all' && brs ? `<span class="ph">${esc(brs)}</span>` : ''}</small></span>
-      <span class="sr-v"><small>المبيع</small><b>${n(sale)}</b></span>
+      ${cvCells(S.c, S.v)}
       <span class="sr-v"><small>المصروفات</small><b class="${ex ? 'due' : ''}">${n(ex)}</b></span>
       <span class="sr-v"><small>الصافي</small><b class="${net < 0 ? 'due' : 'pay'}">${net < 0 ? '−' : ''}${n(net)}</b></span>
     </div>`; };
@@ -94,11 +99,11 @@ async function viewCash(){
   const brImg = {ورد:'icons/ward.png', زهرة:'icons/zahra.png'};
   const dayBlock = d => { const D = M.days[d], E = D.exp || {};
     const lines = [...BRANCHES, 'مشترك'].map(b => { const sale = (D.rows[b] || []).reduce((a, r) => a + saleTotal(r), 0), ex = E[b] || 0;
-      if(!sale && !ex) return ''; const net = sale - ex, pend = (D.rows[b] || []).some(r => r._pending);
-      return `<div class="srow sx-br" onclick="cashDayExp('${d}')">
+      if(!sale && !ex) return ''; const net = sale - ex, pend = (D.rows[b] || []).some(r => r._pending), S = cv(D.rows[b] || []);
+      return `<div class="srow sx-br sx4" onclick="cashDayExp('${d}')">
         <span class="sr-ic">${brImg[b] ? `<img src="${brImg[b]}" alt="">` : I.layers}</span>
         <span class="sr-name"><b>${b === 'مشترك' ? 'مشترك' : 'فرع ' + b}${pend ? `<i class="tag pend-sync">${I.refresh}</i>` : ''}</b></span>
-        <span class="sr-v"><small>المبيع</small><b>${n(sale)}</b></span>
+        ${cvCells(S.c, S.v)}
         <span class="sr-v"><small>المصروفات</small><b class="${ex ? 'due' : ''}">${n(ex)}</b></span>
         <span class="sr-v"><small>الصافي</small><b class="${net < 0 ? 'due' : 'pay'}">${net < 0 ? '−' : ''}${n(net)}</b></span>
       </div>`; }).join('');
@@ -115,6 +120,8 @@ async function viewCash(){
       <div class="sp-t"><i>${I.expense}</i><span>المصروفات</span><b class="due">${m(mExp)}</b></div>
       <div class="sp-t"><i>${I.cal}</i><span>الأيام</span><b>${days.length}</b></div>
     </div>
+    ${(() => { const T = Object.values(M.days).reduce((a, D) => { const x = cvOf(D); a.c += x.c; a.v += x.v; return a; }, {c:0, v:0});
+      return T.c || T.v ? `<div class="sp-note sx-cv">${I.cash}كاش ${m(T.c)}<span>·</span>فيزا ${m(T.v)}</div>` : ''; })()}
     ${cashBranch === 'all' && X['مشترك'] ? `<div class="sp-note">${I.layers}منها مصروفات مشتركة ${m(X['مشترك'])}</div>` : ''}
     <div class="sp-chips">${chip('all')}${BRANCHES.map(chip).join('')}</div>
     <div class="sp-list list">
