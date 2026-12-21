@@ -2429,3 +2429,12 @@ button.sp-note svg{display:inline-block;vertical-align:-3px;margin-inline-end:5p
 .sx-dh .pay{color:#1a7f37}.sx-dh .due{color:#c62828}
 .sx-day .srow.sx-br{margin-bottom:6px;padding-top:8px;padding-bottom:8px}
 .sx-br .sr-ic img{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff}
+/* v124 الكل: أضغط — أكتر من يوم في الشاشة */
+.sx-day{margin-bottom:8px}
+.sx-dh{padding:0 6px 3px;font-size:12.5px}.sx-dh>b{font-size:14px}.sx-dh>i{font-size:12px}
+.sp-list .sx-day .srow.sx-br{margin-bottom:3px;padding:4px 6px 4px 4px;border-radius:12px}
+.sx-day .sx-br .sr-ic{width:26px;height:26px;border-radius:8px;box-shadow:none}
+.sx-day .sx-br .sr-name b{font-size:13px}
+.sx-day .sx-br .sr-v b{font-size:clamp(10.5px,3.1vw,13.5px)}
+.sx-day .sx-br + .sx-br .sr-v small{display:none}
+.sx-day .sx-br .sr-v small{font-size:9.5px;line-height:1.2}
