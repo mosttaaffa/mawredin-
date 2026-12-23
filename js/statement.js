@@ -28,20 +28,25 @@ function buildStatement(sid, opt){
   if(!s) throw Object.assign(new Error('المورد ده مش موجود على الجهاز (ممكن يكون اتمسح) — ارجع لقائمة الموردين'), {retry:false});
   const invs = [...store.eff.invoices.values()].filter(i => String(i.supplier_id) === String(sid));
   const pays = [...store.eff.payments.values()].filter(p => String(p.supplier_id) === String(sid));
+  // الشيك بيتعرض بدفعاته الفعلية لو لسه، أو لو اتصرف وكان عليه دفعات (عشان كل دفعة تبان بتاريخها)
+  const SPLIT = p => CHK_PART(p) || (p.method === 'check' && p.check_status === 'cleared' && (i => i.live.length > 0 && i.paidRows <= i.orig)(checkInfo(p)));
   const today_ = today();
   const range = opt.mode === 'range';
   const from = range ? opt.from : '', to = range ? opt.to : '';      // الكامل: من غير حد أعلى
   const all = [
     ...invs.map(x => ({k:'inv', id:x.id, d:String(x.inv_date).slice(0,10), c:String(x.created_at || ''), x,
       doc: x.inv_no || ('ف ' + x.id), type:'فاتورة', desc:['فاتورة مشتريات', x.notes].filter(Boolean).join(' - '), cr:cents(x.amount), dr:0})),
-    ...pays.filter(p => !CHK_PART(p)).map(p => ({k:'pay', id:p.id, d:String(p.pay_date).slice(0,10), c:String(p.created_at || ''), x:p,
+    ...pays.filter(p => !SPLIT(p)).map(p => ({k:'pay', id:p.id, d:String(p.pay_date).slice(0,10), c:String(p.created_at || ''), x:p,
       doc: p.method === 'check' ? (p.check_no || ('ش ' + p.id)) : ((IS_ADJ(p.method) ? 'م ' : 'د ') + p.id),
       type: IS_ADJ(p.method) ? PAY_AR[p.method] : 'دفعة', desc: payDesc(p, invs), cr:0, dr:cents(p.amount)})),
     // سطر معلومة للشيك نفسه (قيمته والمدفوع والباقي) — مبيأثرش على الرصيد
-    ...pays.filter(CHK_PART).map(p => ({k:'chk', id:p.id, d:String(p.pay_date).slice(0,10), c:String(p.created_at || ''), x:p,
+    ...pays.filter(SPLIT).map(p => ({k:'chk', id:p.id, d:String(p.pay_date).slice(0,10), c:String(p.created_at || ''), x:p,
       doc: p.check_no || ('ش ' + p.id), type:'شيك', desc:`شيك ${p.check_no || ''}${p.due_date ? ' يستحق ' + dmy(p.due_date) : ''} - ${chkSummary(p)} - بيتخصم المدفوع منه بس`, cr:0, dr:0})),
     // شيك لسه أو مرتد/ملغي/مستبدل: اللي اتسدد منه فعلًا بس، كل دفعة بتاريخها
-    ...pays.filter(CHK_PART).flatMap(p => checkInfo(p).live.map(c => ({k:'cp', id:c.id, d:String(c.pay_date).slice(0,10), c:String(c.created_at || ''), x:c,
+    // شيك اتصرف بعد ما اتسدد على دفعات: الدفعات بتواريخها، واللي فاضل (لو البنك صرفه) سطر لوحده بتاريخ الاستحقاق
+    ...pays.filter(p => SPLIT(p) && p.check_status === 'cleared').flatMap(p => { const i = checkInfo(p), r = i.orig - i.paidRows; return r > 0 ? [{k:'cp', id:'r' + p.id, d:String(p.due_date || p.pay_date).slice(0,10), c:'', x:p,
+      doc: p.check_no || ('ش ' + p.id), type:'صرف شيك', desc:`صرف باقي شيك ${p.check_no || ''} من البنك (${chkSummary(p)})`, cr:0, dr:r}] : []; }),
+    ...pays.filter(SPLIT).flatMap(p => checkInfo(p).live.map(c => ({k:'cp', id:c.id, d:String(c.pay_date).slice(0,10), c:String(c.created_at || ''), x:c,
       doc: p.check_no || ('ش ' + p.id), type:'سداد شيك',
       desc: [`سداد من شيك ${p.check_no || ''} (${chkSummary(p)})`, CP_METHOD[c.method], c.account, c.ref_no ? 'مرجع ' + c.ref_no : '', c.notes].filter(Boolean).join(' - '), cr:0, dr:cents(c.amount)}))),
   ].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (a.c < b.c ? -1 : a.c > b.c ? 1 : (a.k === b.k ? a.id - b.id : (a.k === 'inv' ? -1 : 1))));
