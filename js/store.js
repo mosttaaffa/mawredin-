@@ -127,6 +127,22 @@ function chkSummary(p){
   const i = checkInfo(p), f = c => (c / 100).toLocaleString('en-US', {maximumFractionDigits:0});
   return `قيمة الشيك ${f(i.orig)} · مدفوع منه ${f(i.paidRows)}` + ((p.check_status || 'pending') === 'pending' ? ` · باقي ${f(i.remaining)}` : ` · ${CHK[p.check_status]}`);
 }
+// الشيك بيتعرض بدفعاته الفعلية لو لسه، أو لو اتصرف وكان عليه دفعات (كل دفعة بتاريخها)
+const CHK_SPLIT = p => CHK_PART(p) || (p.method === 'check' && p.check_status === 'cleared' && (i => i.live.length > 0 && i.paidRows <= i.orig)(checkInfo(p)));
+// ملاحظة سطر الشيك نفسه في الكشف
+function chkNote(p){
+  const i = checkInfo(p), f = c => (c / 100).toLocaleString('en-US', {maximumFractionDigits:0}), st = p.check_status || 'pending', n = i.live.length;
+  const parts = n === 1 ? 'دفعة واحدة' : n === 2 ? 'دفعتين' : `${n} دفعات`;
+  if(st === 'cleared') return `قيمة الشيك ${f(i.orig)} · اتسدد بالكامل` + (n ? ` على ${parts} (آخرها ${String(i.last).slice(0, 10).split('-').reverse().join('/')})` + (i.paidRows < i.orig ? ` والباقي ${f(i.orig - i.paidRows)} اتصرف من البنك` : '') : '');
+  if(st === 'pending') return `قيمة الشيك ${f(i.orig)} · ` + (i.paidRows ? `اتسدد منه ${f(i.paidRows)} على ${parts} · باقي ${f(i.remaining)}` : 'لسه ما اتسددش منه حاجة') + ' — بيتخصم المدفوع منه بس';
+  return `قيمة الشيك ${f(i.orig)} · ${CHK[st]}` + (i.paidRows ? ` · اتسدد منه ${f(i.paidRows)} قبل كده` : '') + ' — بيتخصم المدفوع منه بس';
+}
+// ملاحظة كل دفعة من الشيك: رقمها واللي اتسدد لحد ساعتها والباقي بعدها
+function cpNote(p, c){
+  const i = checkInfo(p), f = x => (x / 100).toLocaleString('en-US', {maximumFractionDigits:0}), k = i.live.indexOf(c);
+  const upTo = i.live.slice(0, k + 1).reduce((a, x) => a + C(x.amount), 0), left = Math.max(0, i.orig - upTo);
+  return `دفعة ${k + 1} من ${i.live.length} من شيك ${f(i.orig)} · اتسدد لحد كده ${f(upTo)} · ` + (left ? `باقي ${f(left)}` : 'كده الشيك اتسدد بالكامل');
+}
 function checkPaysMap(){
   return memo('cpm', () => {
     const m = new Map();

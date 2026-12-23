@@ -20,7 +20,7 @@ function drawCheckPanel(pid, after){
         <div><span>المتبقي</span><b class="${i.remaining ? 'neg-v' : ''}">${m(i.remaining)}</b></div>
       </div>
       <div class="chk-bar"><i style="width:${pct}%"></i></div>
-      <div class="hint">${i.last ? 'آخر دفعة ' + fmtDate(i.last) + ' · ' : ''}${pct}% مسدد${CHK_PART(p) ? ` · محسوب على المورد المسدد فعليًا بس (${m(i.paidRows)})` : ''}${p.check_status === 'cleared' && i.paidRows < i.orig ? ' · اتصرف بالكامل من البنك' : ''}</div>
+      <div class="hint">${i.last ? 'آخر دفعة ' + fmtDate(i.last) + ' · ' : ''}${pct}% مسدد${CHK_PART(p) ? ` · محسوب على المورد المسدد فعليًا بس (${m(i.paidRows)})` : ''}${p.check_status === 'cleared' ? (!i.paidRows ? ' · اتصرف بالكامل من البنك' : i.paidRows < i.orig ? ` · الباقي ${m(i.orig - i.paidRows)} اتصرف من البنك` : ' · اتسدد بالكامل على دفعات') : ''}</div>
     </div>
     <div class="section-t" style="margin-top:12px">سجل السداد (${i.list.length})</div>
     <div class="list cp-list">${i.list.length ? i.list.map(c => `
